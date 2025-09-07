@@ -39,6 +39,22 @@
   .history-card img{width:100%;height:100%;object-fit:contain;display:block}
   .topbar{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin-bottom:8px;flex-wrap:wrap}
 </style>
+
+
+
+
+<style id="hide-history-global">
+  /* Κρύψε history από dashboard/editor/preview */
+  #history-strip, .history-strip, [data-history-strip],
+  #history-grid, [data-history-grid],
+  .history-thumbs, .history-row, .history-holder {
+    display: none !important;
+  }
+</style>
+  <link id="kill-history-global" rel="stylesheet" href="/static/kill-history.css">
+  <script id="kill-history-js" src="/static/kill-history.js" defer></script>
+<link rel="stylesheet" href="/static/_history_inline.css?v=1757156025">
+<link rel="stylesheet" href="/static/ap_history.css">
 </head>
 <body>
 <div class="wrap">
@@ -426,5 +442,65 @@ document.addEventListener('post-committed', refreshHistory);
 })();
 </script>
   <script src="/static/js/dashboard_preview_hotfix.js"></script>
+
+
+<script src="/static/_history_inline.js?v=1757156025"></script>
+<script src="/static/ap_recent.js"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll("#history-grid,[data-history-grid],.history-grid").forEach(n=>n.remove());});</script>
+<script id="open-history-patch">
+(function(){
+  try{
+    // Φόρτωσε / αποθήκευσε token
+    const u = new URL(location.href);
+    const tk = u.searchParams.get('token') || localStorage.getItem('autoposter_token') || '';
+    if (tk) localStorage.setItem('autoposter_token', tk);
+
+    function goHistory(){
+      const url = '/static/history.html' + (tk ? ('?token='+encodeURIComponent(tk)) : '');
+      location.href = url;
+    }
+
+    // Βρες το κουμπί/ταμπ "Ιστορικό" ή το data-view="history"
+    function pickHistoryButton(){
+      // 1) explicit data-view
+      let el = document.querySelector('[data-view="history"]');
+      if (el) return el;
+      // 2) Οποιοδήποτε button/anchor με καθαρό κείμενο "Ιστορικό"
+      el = [...document.querySelectorAll('a,button')]
+            .find(e => /^s*Ιστορικόs*$/i.test((e.textContent||'').trim()));
+      return el || null;
+    }
+
+    function wire(){
+      const el = pickHistoryButton();
+      if (!el){
+        // Αν τα tabs αποδίδονται αργότερα, ξαναπροσπάθησε
+        setTimeout(wire, 300);
+        return;
+      }
+      // Κάνε override το click ώστε να πάει στη νέα σελίδα
+      const handler = function(ev){
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        goHistory();
+      };
+      // capture=true για να προλάβουμε τυχόν SPA listeners
+      el.addEventListener('click', handler, {capture:true});
+      // Αν είναι <a>, βάλε και href άμεσα
+      if (el.tagName === 'A'){
+        el.setAttribute('href', '/static/history.html' + (tk ? ('?token='+encodeURIComponent(tk)) : ''));
+      }
+    }
+
+    // Δούλεψε μετά το DOM ready
+    if (document.readyState === 'loading'){
+      document.addEventListener('DOMContentLoaded', wire);
+    } else {
+      wire();
+    }
+  }catch(_){}
+})();
+</script>
 </body>
 </html>

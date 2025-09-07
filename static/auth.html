@@ -17,6 +17,13 @@
     .err{color:#fda4af;min-height:1.2em;margin-top:8px}
     .muted{color:var(--muted)}
   </style>
+
+
+
+
+  <link id="kill-history-global" rel="stylesheet" href="/static/kill-history.css">
+  <script id="kill-history-js" src="/static/kill-history.js" defer></script>
+
 </head>
 <body>
   <div class="wrap">
@@ -79,5 +86,8 @@ async function doLogin(){
 document.getElementById('btnLogin').addEventListener('click', (e)=>{e.preventDefault(); doLogin();});
 document.getElementById('password').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); doLogin(); } });
 </script>
+
+
+
 </body>
 </html>

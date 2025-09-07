@@ -1,0 +1,7 @@
+/* GLOBAL HIDE για history (εκτός από /history.html) */
+#history-strip, .history-strip, [data-history-strip],
+#history-grid, [data-history-grid],
+.history-thumbs, .history-row, .history-holder,
+.recent-strip, #recent-strip,
+#preview-history, .preview-history,
+#history, .history { display: none !important; visibility: hidden !important; }

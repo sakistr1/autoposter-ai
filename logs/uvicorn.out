@@ -54,3 +54,6 @@ INFO:     Shutting down
 INFO:     Waiting for application shutdown.
 INFO:     Application shutdown complete.
 INFO:     Finished server process [1979]
+/home/smartpark/autoposter-ai-restored/run-prod.sh: line 6: /home/smartpark/autoposter-ai-restored/.venv/bin/python: No such file or directory
+/home/smartpark/autoposter-ai-restored/run-prod.sh: line 6: /home/smartpark/autoposter-ai-restored/.venv/bin/python: No such file or directory
+/home/smartpark/autoposter-ai-restored/run-prod.sh: line 6: /home/smartpark/autoposter-ai-restored/.venv/bin/python: No such file or directory

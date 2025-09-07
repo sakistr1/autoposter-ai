@@ -31,6 +31,17 @@
     .overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center}
     .modal{background:var(--card);border:1px solid #263244;border-radius:14px;padding:16px;max-width:420px;width:90%}
   </style>
+
+<style id="hide-history-global">
+  /* Κρύψε history από dashboard/editor/preview */
+  #history-strip, .history-strip, [data-history-strip],
+  #history-grid, [data-history-grid],
+  .history-thumbs, .history-row, .history-holder {
+    display: none !important;
+  }
+</style>
+  <link id="kill-history-global" rel="stylesheet" href="/static/kill-history.css">
+  <script id="kill-history-js" src="/static/kill-history.js" defer></script>
 </head>
 <body>
 <header>

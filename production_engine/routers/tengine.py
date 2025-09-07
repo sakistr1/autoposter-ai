@@ -115,7 +115,7 @@ async def tengine_preview(req: Request, body: TenPreviewIn):
         resp["caption"] = caption_from_ai
     return resp
 
-@router.post("/commit")
+#DISABLED:@router.post("/commit")
 async def tengine_commit(req: Request, body: TenCommitIn):
     """
     Proxy προς /previews/commit με timeouts/retry και καθαρό μήνυμα 401.

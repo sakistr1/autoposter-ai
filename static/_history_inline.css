@@ -1,0 +1,29 @@
+#recent-strip{ margin-top:16px; }
+#recent-strip .recent-strip{ display:flex; gap:10px; align-items:center; }
+#recent-strip .recent-strip a{ display:block; }
+#recent-strip .recent-strip img{
+  width:64px; height:64px; object-fit:cover;
+  border-radius:10px; box-shadow:0 2px 12px rgba(0,0,0,.35);
+  transition:transform .15s ease;
+}
+#recent-strip .recent-strip img:hover{ transform:scale(1.04); }
+
+#history-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
+  gap:14px; padding:22px 24px 70px;
+}
+#history-grid a{ display:block; }
+#history-grid img{
+  width:100%; aspect-ratio:1/1; object-fit:cover;
+  border-radius:12px; box-shadow:0 2px 14px rgba(0,0,0,.25);
+}
+#history-pager{ position:fixed; right:24px; bottom:24px; display:flex; gap:10px; }
+#history-pager button{
+  border:none; padding:10px 14px; border-radius:10px; cursor:pointer;
+  box-shadow:0 2px 10px rgba(0,0,0,.25); background:#222; color:#fff; opacity:.85;
+}
+#history-pager button:hover{ opacity:1; }
+
+/* Ασφάλεια: κρύψε παλιές αυτόματες ενθέσεις όπου δεν πρέπει */
+.history-inline, .history-grid, [data-history-grid]{ display:none !important; }

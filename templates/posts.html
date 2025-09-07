@@ -39,6 +39,20 @@
     .links{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
     .svgthumb{width:120px;min-width:120px;height:80px;border:1px solid var(--muted);border-radius:10px;background:#0b1220;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px}
   </style>
+
+
+
+
+<style id="hide-history-global">
+  /* Κρύψε history από dashboard/editor/preview */
+  #history-strip, .history-strip, [data-history-strip],
+  #history-grid, [data-history-grid],
+  .history-thumbs, .history-row, .history-holder {
+    display: none !important;
+  }
+</style>
+  <link id="kill-history-global" rel="stylesheet" href="/static/kill-history.css">
+  <script id="kill-history-js" src="/static/kill-history.js" defer></script>
 </head>
 <body>
   <header>
@@ -184,5 +198,7 @@
     document.getElementById('refreshBtn').onclick = ()=>{ loadCredits(); loadList(); };
     (async ()=>{ await loadCredits(); await loadList(); })();
   </script>
+
+
 </body>
 </html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Σύνδεση — AutoPoster</title>
+  <style>
+    :root{--bg:#0b1620;--panel:#0f1f2b;--accent:#1f6feb;--ink:#e5e7eb;--muted:#9aa4af}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto}
+    .wrap{max-width:480px;margin:8vh auto;padding:0 16px}
+    .card{background:var(--panel);border:1px solid #1f2c38;border-radius:14px;padding:20px}
+    .title{margin:0 0 12px 0}
+    label{display:block;margin:8px 0 4px;color:var(--muted)}
+    input{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0c1a23;color:var(--ink)}
+    button{width:100%;padding:12px;border-radius:10px;border:0;background:var(--accent);color:#001;margin-top:12px;font-weight:700;cursor:pointer}
+    .err{color:#fda4af;min-height:1.2em;margin-top:8px}
+    .muted{color:var(--muted)}
+  </style>
+<style id="history-ui-beautify">
+  /* Make history nicer & hide the big grid under products */
+  #history-grid{display:none!important}
+  #history-strip{display:flex;gap:10px;padding:8px 0;overflow-x:auto}
+  #history-strip img{width:80px;height:80px;object-fit:cover;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.25)}
+  [data-history-grid],#full-history-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+  [data-history-grid] a,#full-history-grid a{position:relative;display:block;background:#111;border-radius:12px;overflow:hidden}
+  [data-history-grid] img,#full-history-grid img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
+  [data-history-grid] a::after,#full-history-grid a::after{content: attr(data-id);position:absolute;bottom:6px;right:8px;font-size:10px;color:#fff9}
+</style>
+
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h3 class="title">Σύνδεση</h3>
+      <label>Email</label>
+      <input id="email" type="email" placeholder="you@example.com" autocomplete="username">
+      <label>Κωδικός</label>
+      <input id="password" type="password" placeholder="•••••••" autocomplete="current-password">
+      <button id="btnLogin">Login</button>
+      <div id="msg" class="err"></div>
+      <div class="muted" style="margin-top:10px">Με επιτυχία θα σε επιστρέψω στο dashboard.</div>
+    </div>
+  </div>
+
+<script>
+// ---- Ρυθμίσεις ----
+const TOKEN_KEY = 'token';
+const params = new URLSearchParams(location.search);
+const nextParam = params.get('next') || '/dashboard.html#products';
+
+const setToken = (t)=> localStorage.setItem(TOKEN_KEY, t);
+
+// Δοκιμάζει δύο backend patterns: /token (form) και /login (json).
+async function loginOAuth2(email, pass){
+  const body = new URLSearchParams({ username: email, password: pass });
+  const r = await fetch('/token',{ method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok || !j.access_token) throw new Error(j.detail || 'Login failed (/token)');
+  return j.access_token;
+}
+async function loginJson(email, pass){
+  const r = await fetch('/login',{ method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email, password: pass }) });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok || !j.access_token) throw new Error(j.detail || 'Login failed (/login)');
+  return j.access_token;
+}
+
+async function doLogin(){
+  const email = document.getElementById('email').value.trim();
+  const pass  = document.getElementById('password').value;
+  const msg   = document.getElementById('msg');
+  msg.textContent='';
+  if(!email || !pass){ msg.textContent='Συμπλήρωσε email και κωδικό.'; return; }
+  try{
+    let token;
+    try { token = await loginOAuth2(email, pass); }
+    catch { token = await loginJson(email, pass); }
+    setToken(token);
+    localStorage.setItem('email', email);
+    // ΠΑΝΤΑ περνάω και ?token= στο redirect για cross-origin σενάρια
+    const nextUrl = new URL(nextParam, location.origin);
+    nextUrl.searchParams.set('token', token);
+    location.replace(nextUrl.toString());
+  }catch(e){
+    msg.textContent = 'Αποτυχία login: ' + (e.message || e);
+  }
+}
+
+document.getElementById('btnLogin').addEventListener('click', (e)=>{e.preventDefault(); doLogin();});
+document.getElementById('password').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); doLogin(); } });
+</script>
+<script id="history-ui-beautify-js">
+(()=>{
+  const token=new URLSearchParams(location.search).get("token");
+  const api=(p)=>fetch(p,{headers:{Authorization:`Bearer ${token}`}});
+  function injectStrip(){
+    const hint=Array.from(document.querySelectorAll("div")).find(d=>d.textContent&&d.textContent.includes("Κάνε Preview"));
+    if(!hint) return;
+    let strip=document.getElementById("history-strip");
+    if(!strip){strip=document.createElement("div");strip.id="history-strip";(hint.parentElement||hint).appendChild(strip);} 
+    strip.innerHTML="";
+    api("/previews/committed?limit=5").then(r=>r.json()).then(list=>{
+      list.slice(0,5).forEach(x=>{const i=new Image();i.loading="lazy";i.src=`/post_${x.id}.jpg`;i.alt=x.id;i.title=x.id;strip.appendChild(i);});
+    }).catch(()=>{});
+  }
+  window.loadHistory=function(){
+    const host=document.querySelector("[data-history-grid]")||document.getElementById("full-history-grid")||document.getElementById("history-grid");
+    if(!host) return; host.innerHTML="";
+    api("/previews/committed?limit=60").then(r=>r.json()).then(list=>{
+      list.forEach(x=>{
+        const a=document.createElement("a");a.href=`/post_${x.id}.jpg`;a.target="_blank";a.setAttribute("data-id",x.id);
+        const i=new Image();i.loading="lazy";i.src=`/post_${x.id}.jpg`;i.alt=x.id;a.appendChild(i);host.appendChild(a);
+      });
+    }).catch(()=>{});
+  };
+  const big=document.getElementById("history-grid"); if(big) big.style.display="none";
+  injectStrip();
+  document.addEventListener("click",(e)=>{const t=e.target.closest("a,button,div");if(!t)return; if(String(t.textContent||"").trim().toLowerCase().includes("ιστορικό")){setTimeout(()=>window.loadHistory(),200);}});
+})();
+</script>
+
+</body>
+</html>

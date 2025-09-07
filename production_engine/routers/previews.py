@@ -1,8 +1,8 @@
 
 from __future__ import annotations
 
-from fastapi import Request
-from fastapi import HTTPException, Request
+from fastapi import Depends, Request, Request
+from fastapi import Depends, Request, HTTPException, Request
 import time, json
 # production_engine/routers/previews.py
 
@@ -11,7 +11,7 @@ from io import BytesIO
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Body, Query
+from fastapi import Depends, Request, APIRouter, Depends, HTTPException, Body, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict
 from PIL import Image, ImageDraw, ImageFile
@@ -902,122 +902,33 @@ def regenerate_preview(req: RegenerateRequest = Body(...), user=Depends(get_curr
 
     return {"status":"ok","regenerated":True,"preview_url":result.get("preview_url"),"video_url":result.get("video_url"),"mode":result.get("mode"),"creative_qc":result.get("creative_qc")}
 
+#DISABLED:
 @router.get("/committed")
-def list_committed(limit: int = Query(10, ge=1, le=100), offset: int = Query(0, ge=0), user=Depends(get_current_user)):
-    items=_select_committed(limit=limit, offset=offset)
-    return {"status":"ok","items":items,"count":len(items)}
-
-@router.post("/delete")
-def delete_preview(req: DeletePreviewRequest = Body(...), user=Depends(get_current_user)):
-    pid=(req.preview_id or "").strip()
-    if not pid: raise HTTPException(422, detail={"error":"missing_preview_id"})
-    stem=pid if pid.startswith("prev_") else f"prev_{pid}"
-    deleted=[]
-    for base in [GENERATED, Path("production_engine/static/generated")]:
-        base=Path(base)
-        if not base.exists(): continue
-        for pattern in (f"{stem}*", f"*{stem}*"):
-            for fp in base.glob(pattern):
-                try:
-                    os.remove(fp); deleted.append(str(fp))
-                except IsADirectoryError:
-                    shutil.rmtree(fp, ignore_errors=True)
-                except Exception as e:
-                    log.warning("delete failed for %s: %s", fp, e)
-    return {"ok":True,"preview_id":stem,"deleted_files":deleted,"count":len(deleted)}
-
-
-# === Fallback commit χωρίς render-context (PIL, όχι OpenCV) ===
-class CommitIn(BaseModel):
-    preview_id: str
-
-@router.post("/commit-old")
-def commit_preview(body: CommitIn, request: Request):
-    pid = body.preview_id.strip()
-    if not pid.startswith("prev_"):
-        raise HTTPException(status_code=400, detail="invalid preview_id")
-
-    gen = Path("static/generated")
-    gen.mkdir(parents=True, exist_ok=True)
-
-    # Βρες source preview από δίσκο
-    candidates = [gen / f"{pid}.png", gen / f"{pid}.jpg", gen / f"{pid}.jpeg", gen / f"{pid}.webp"]
-    src = next((p for p in candidates if p.exists()), None)
-    if not src:
-        raise HTTPException(status_code=404, detail=f"Preview image not found on disk for id: {pid}")
-
-    post_id = pid.replace("prev_", "", 1)
-    dst = gen / f"post_{post_id}.jpg"
-
-    from PIL import Image  # safe import in handler scope too
-    im = Image.open(src)
-    if im.mode != "RGB":
-        im = im.convert("RGB")
-    im.save(dst, "JPEG", quality=92, optimize=True)
-
-    meta = {
-        "from_preview": pid,
-        "src": f"/generated/{src.name}",
-        "dst": f"/generated/{dst.name}",
-        "created_at": __import__("time").time().__int__(),
-    }
-    (gen / f"post_{post_id}.meta.json").write_text(__import__("json").dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    url = f"/generated/{dst.name}"
-    abs_url = (str(request.base_url).rstrip("/") + url)
-    return {"ok": True, "id": post_id, "url": url, "absolute_url": abs_url}
-
-
-@router.post("/commit-fallback")
-def commit_preview_fallback(payload: dict, request: Request):
-    """
-    Fallback commit: παίρνει preview_id, βρίσκει το αρχείο prev_<ID>.(png|jpg|jpeg|webp)
-    και γράφει post_<ID>.jpg στο static/generated, χωρίς render-context.
-    """
-    from fastapi import HTTPException
-    import time, json
+def _committed_fallback(limit: int = 50, offset: int = 0, request: Request = None, user=Depends(get_current_user)):
     from pathlib import Path as _Path
-    from PIL import Image
-
-    pid = str((payload or {}).get("preview_id", "")).strip()
-    if not pid.startswith("prev_"):
-        raise HTTPException(status_code=400, detail="invalid preview_id")
-
+    base = str(request.base_url).rstrip("/") if request else ""
     gen = _Path("static/generated")
-    gen.mkdir(parents=True, exist_ok=True)
-
-    candidates = [
-        gen / f"{pid}.png",
-        gen / f"{pid}.jpg",
-        gen / f"{pid}.jpeg",
-        gen / f"{pid}.webp",
-    ]
-    src = next((p for p in candidates if p.exists()), None)
-    if src is None:
-        raise HTTPException(status_code=404, detail=f"Preview image not found on disk for id: {pid}")
-
-    post_id = pid[5:]
-    dst = gen / f"post_{post_id}.jpg"
-
-    im = Image.open(src)
-    if im.mode != "RGB":
-        im = im.convert("RGB")
-    im.save(dst, "JPEG", quality=92, optimize=True)
-
-    meta = {
-        "from_preview": pid,
-        "src": f"/generated/{src.name}",
-        "dst": f"/generated/{dst.name}",
-        "created_at": int(time.time()),
-    }
-    (gen / f"post_{post_id}.meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    url = f"/generated/{dst.name}"
-    abs_url = (str(getattr(request, "base_url", ""))).rstrip("/") + url if request else None
-    return {"ok": True, "id": post_id, "url": url, "absolute_url": abs_url}
-
-
-@router.post("/commit")
-def _commit_proxy_to_fallback(payload: dict, request: Request):
-    # Router prefix "/previews" => πλήρες path: /previews/commit
-    return commit_preview_fallback(payload, request)
+    items: list[dict] = []
+    if gen.exists():
+        posts = sorted(gen.glob("post_*.jpg"), key=lambda x: x.stat().st_mtime, reverse=True)
+        for pth in posts:
+            stem = pth.stem  # "post_<id>"
+            if "_" not in stem:
+                continue
+            _id = stem.split("_", 1)[1]
+            post_rel = f"/generated/post_{_id}.jpg"
+            prev_rel = f"/previews/preview/{_id}"
+            abs_post = f"{base}/post_{_id}.jpg" if base else None
+            items.append({
+                "id": _id,
+                "pid": _id,
+                "preview_id": f"prev_{_id}",
+                "url": post_rel,
+                "post_url": post_rel,
+                "preview_url": prev_rel,
+                "thumb_url": post_rel,
+                "absolute_url": abs_post,
+            })
+    start = max(0, int(offset))
+    end = start + max(0, int(limit))
+    return items[start:end]

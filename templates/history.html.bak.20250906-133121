@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ιστορικό</title>
+<style>
+:root { color-scheme: dark; }
+*{box-sizing:border-box}
+body{margin:0;background:#0b0d10;color:#e5e7eb;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,"Noto Sans",sans-serif;}
+.header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #1f2937;background:#0f141a;position:sticky;top:0;z-index:10}
+.header a.btn{background:#1f2937;padding:8px 12px;border-radius:10px;color:#e5e7eb;text-decoration:none}
+.toolbar{display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid #111}
+.toolbar button{background:#1f2937;border:0;color:#cbd5e1;padding:8px 12px;border-radius:10px;cursor:pointer}
+.toolbar button:disabled{opacity:.5;cursor:not-allowed}
+.toolbar .info{color:#94a3b8;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;padding:16px 18px 28px}
+.card{display:block;border-radius:12px;overflow:hidden;background:#0f141a;border:1px solid #232323;box-shadow:0 1px 8px rgba(0,0,0,.25)}
+.card img{width:100%;height:200px;object-fit:cover;display:block;background:#111}
+.empty{padding:30px 18px;color:#9ca3af}
+footer{padding:18px;color:#475569;font-size:12px;border-top:1px solid #111}
+</style>
+<link rel="stylesheet" href="/static/history.css?v=1757164025">
+</head>
+<body>
+  <div class="header">
+    <div style="font-weight:600">Ιστορικό</div>
+    <div style="display:flex;gap:8px">
+      <a class="btn" href="/dashboard.html">Dashboard</a>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button id="hp-prev" disabled>◀ Προηγούμενα</button>
+    <div class="info" id="hp-info">Σελίδα 1</div>
+    <button id="hp-next">Επόμενα ▶</button>
+  </div>
+
+  <div id="history-grid" class="grid" aria-live="polite"></div>
+
+  <footer>Πηγή: /previews/committed</footer>
+
+<script>
+(() => {
+  const u = new URL(location.href);
+  const tk = u.searchParams.get('token');
+  if (tk) localStorage.setItem('autoposter_token', tk);
+  const token = tk || localStorage.getItem('autoposter_token') || localStorage.getItem('token') || '';
+  const headers = token ? { Authorization: 'Bearer ' + token } : {};
+
+  const grid   = document.getElementById('history-grid');
+  const prevBt = document.getElementById('hp-prev');
+  const nextBt = document.getElementById('hp-next');
+  const infoEl = document.getElementById('hp-info');
+
+  const limit = 24;
+  let offset = 0;
+
+  const toRel = (url) => {
+    if (!url) return '';
+    try { return url.replace(/^https?:\/\/[^/]+/, ''); } catch { return url; }
+  };
+
+  function normalize(list) {
+    const arr = Array.isArray(list) ? list : (list?.items || list?.results || list?.committed || list?.images || []);
+    return arr
+      .map(x => {
+        if (typeof x === 'string') return { url: x };
+        const url = x.absolute_url || x.post_url || x.url || (x.id ? `/post_${x.id}.jpg` : '');
+        return { url, id: x.id || null, created_at: x.created_at || x.time || null, thumb: x.thumb_url || null };
+      })
+      .filter(it => it.url);
+  }
+
+  async function fetchPage(off) {
+    try {
+      const r = await fetch(`/previews/committed?limit=${limit}&offset=${off}`, { headers });
+      if (!r.ok) return [];
+      return await r.json();
+    } catch {
+      return [];
+    }
+  }
+
+  function render(items) {
+    grid.innerHTML = '';
+    if (!items.length) {
+      grid.innerHTML = '<div class="empty">Δεν βρέθηκαν στοιχεία.</div>';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for (const it of items) {
+      const a = document.createElement('a');
+      a.className = 'card';
+      a.href = toRel(it.url);
+      a.target = '_blank';
+      a.rel = 'noopener';
+
+      const img = new Image();
+      img.loading = 'lazy';
+      img.src = toRel(it.thumb || it.url);
+      img.alt = String(it.id || 'post');
+      a.appendChild(img);
+
+      frag.appendChild(a);
+    }
+    grid.appendChild(frag);
+    infoEl.textContent = `Σελίδα ${Math.floor(offset/limit)+1}`;
+  }
+
+  async function load() {
+    // Τρέχουσα σελίδα
+    const curr = normalize(await fetchPage(offset));
+    render(curr);
+
+    // Προ-έλεγχος για επόμενη (ώστε να ενεργο/απενεργοποιήσουμε το Next)
+    const next = normalize(await fetchPage(offset + limit));
+    nextBt.disabled = next.length === 0;
+    prevBt.disabled = offset <= 0;
+  }
+
+  prevBt.addEventListener('click', () => { if (offset >= limit) { offset -= limit; load(); } });
+  nextBt.addEventListener('click', () => { offset += limit; load(); });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', load);
+  } else {
+    load();
+  }
+})();
+</script>
+<script src="/static/auth_fetch_patch.js?v=1757164025"></script>
+<script src="/static/history_grid.js?v=1757164025"></script>
+</body>
+</html>

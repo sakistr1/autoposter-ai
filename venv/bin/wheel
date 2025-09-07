@@ -1,4 +1,4 @@
-#!/home/smartpark/autoposter-ai/venv/bin/python3
+#!/home/smartpark/autoposter-ai-restored/venv/bin/python
 # -*- coding: utf-8 -*-
 import re
 import sys

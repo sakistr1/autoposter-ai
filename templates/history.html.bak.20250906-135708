@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ιστορικό — AutoPoster</title>
+  <!-- HISTORY_UI_V3 -->
+  <style>
+    :root{--bg:#0b0d10;--card:#11141a;--muted:#9aa4b2;--text:#e6edf3;--accent:#3b82f6;--border:#1f2430}
+    *{box-sizing:border-box} html,body{height:100%}
+    body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial}
+    a{color:inherit;text-decoration:none}
+    .wrap{max-width:1200px;margin:0 auto;padding:24px}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+    h1{font-size:22px;margin:0}
+    .muted{color:var(--muted)}
+    .bar{display:flex;align-items:center;justify-content:space-between;margin:8px 0 16px}
+    .pager{display:flex;align-items:center;gap:8px}
+    .btn{background:var(--card);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:10px;cursor:pointer;transition:transform .06s}
+    .btn[disabled]{opacity:.45;cursor:not-allowed}
+    .btn:hover:not([disabled]){transform:translateY(-1px);border-color:#2b3443}
+    .btn.icon{width:38px;height:38px;display:grid;place-items:center;font-size:18px}
+    .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));align-items:stretch}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-height:200px}
+    .thumb{aspect-ratio:1/1;width:100%;background:#0c1017;display:block}
+    .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+    .meta{padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .meta small{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .skeleton{animation:pulse 1.2s linear infinite;background:linear-gradient(90deg,#0e141c 25%,#121925 37%,#0e141c 63%);background-size:400% 100%}
+    @keyframes pulse{0%{background-position:100% 0}100%{background-position:-100% 0}}
+    .empty{padding:40px;border:1px dashed var(--border);border-radius:14px;text-align:center;color:var(--muted)}
+    .toptools{display:flex;gap:8px;align-items:center}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Ιστορικό</h1>
+      <span class="muted" id="rangeTxt"></span>
+      <div class="toptools" style="margin-left:auto">
+        <a class="btn" href="/dashboard.html">Πίσω στο Dashboard</a>
+      </div>
+    </header>
+
+    <div class="bar">
+      <div class="muted">Τα πιο πρόσφατα posts σου, 10 ανά σελίδα.</div>
+      <div class="pager">
+        <button class="btn icon" id="prevBtn" title="Προηγούμενα">⟵</button>
+        <button class="btn icon" id="nextBtn" title="Επόμενα">⟶</button>
+      </div>
+    </div>
+
+    <div id="grid" class="grid" aria-live="polite"></div>
+
+    <div class="bar" style="justify-content:center;margin-top:18px">
+      <div class="pager">
+        <button class="btn icon" id="prevBtn2" title="Προηγούμενα">⟵</button>
+        <button class="btn icon" id="nextBtn2" title="Επόμενα">⟶</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (()=> {
+    const u = new URL(location.href);
+    const tkFromUrl = u.searchParams.get('token');
+    if (tkFromUrl) localStorage.setItem('autoposter_token', tkFromUrl);
+    const token = tkFromUrl || localStorage.getItem('autoposter_token') || "";
+    const headers = token ? { "Authorization": "Bearer " + token } : {};
+
+    const grid = document.getElementById('grid');
+    const rangeTxt = document.getElementById('rangeTxt');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const prevBtn2 = document.getElementById('prevBtn2');
+    const nextBtn2 = document.getElementById('nextBtn2');
+    prevBtn2.addEventListener('click', ()=> prevBtn.click());
+    nextBtn2.addEventListener('click', ()=> nextBtn.click());
+
+    const PAGE_SIZE = 10; let offset = 0; let lastPage = false;
+
+    const imgHrefOf = x => x?.absolute_url || x?.post_url || `/post_${x?.id}.jpg`;
+    const thumbOf   = x => x?.thumb_url   || x?.post_url || `/post_${x?.id}.jpg`;
+    const fmtDate = s => { try{ const d=new Date(s); return isNaN(d)?"":d.toLocaleString('el-GR',{dateStyle:'short',timeStyle:'short'}) }catch{ return "" } };
+
+    function disablePager(disPrev, disNext){
+      prevBtn.disabled=disPrev; prevBtn2.disabled=disPrev;
+      nextBtn.disabled=disNext; nextBtn2.disabled=disNext;
+    }
+
+    async function fetchPage(){
+      grid.innerHTML=""; for(let i=0;i<PAGE_SIZE;i++){const sk=document.createElement('div');sk.className='card';sk.innerHTML='<div class="thumb skeleton"></div><div class="meta"><small class="skeleton" style="height:14px;flex:1;border-radius:6px"></small><small class="skeleton" style="height:14px;width:64px;border-radius:6px"></small></div>';grid.appendChild(sk);}
+      try{
+        const r = await fetch(`/previews/committed?limit=${PAGE_SIZE}&offset=${offset}`, { headers });
+        if(r.status===401){ grid.innerHTML='<div class="empty">401 — Κάνε login και ξαναδοκίμασε.</div>'; rangeTxt.textContent=''; disablePager(true,true); return; }
+        if(!r.ok){ grid.innerHTML=`<div class="empty">Σφάλμα φόρτωσης: ${r.status} ${r.statusText}</div>`; rangeTxt.textContent=''; disablePager(true,true); return; }
+        const data = await r.json();
+        const rows = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : []);
+        lastPage = rows.length < PAGE_SIZE;
+        if(rows.length===0 && offset===0){ grid.innerHTML='<div class="empty">Δεν βρέθηκαν posts ακόμα.</div>'; rangeTxt.textContent=''; disablePager(true,true); return; }
+
+        grid.innerHTML = rows.map(x=>{
+          const href=imgHrefOf(x), th=thumbOf(x), when=x?.created_at?fmtDate(x.created_at):"", title=x?.title||x?.name||`post_${x?.id}`;
+          return `<a class="card" href="${href}" target="_blank" rel="noopener">
+                    <div class="thumb"><img loading="lazy" src="${th}" alt="${title}"></div>
+                    <div class="meta"><small title="${title}">${title}</small><small>${when}</small></div>
+                  </a>`;
+        }).join("");
+
+        const from = offset+1, to = offset + rows.length;
+        rangeTxt.textContent = rows.length ? `(${from}–${to})` : '';
+        disablePager(offset<=0, lastPage);
+      }catch(e){
+        console.warn(e); grid.innerHTML='<div class="empty">Σφάλμα δικτύου.</div>'; rangeTxt.textContent=''; disablePager(true,true);
+      }
+    }
+
+    prevBtn.addEventListener('click', ()=>{ if(offset<=0) return; offset=Math.max(0, offset-10); fetchPage(); window.scrollTo({top:0,behavior:'smooth'}) });
+    nextBtn.addEventListener('click', ()=>{ if(lastPage) return; offset+=10; fetchPage(); window.scrollTo({top:0,behavior:'smooth'}) });
+    window.addEventListener('keydown', e=>{ if(e.key==='ArrowLeft') prevBtn.click(); if(e.key==='ArrowRight') nextBtn.click(); });
+
+    fetchPage();
+  })();
+  </script>
+</body>
+</html>

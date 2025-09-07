@@ -278,22 +278,8 @@
           <div id="shortlinkBox" class="small" style="display:none;margin-top:8px">
             Short URL: <a id="shortUrlA" href="#" target="_blank" rel="noopener"></a>
           </div>
-          <div id="image-check-box" style="display:none;margin-top:12px;padding:12px;border:1px solid #1f2937;border-radius:10px;background:#111827;color:#e5e7eb">
-            <div style="font-weight:600;margin-bottom:6px">Έλεγχος εικόνας</div>
-            <div id="ic-category">Κατηγορία: —</div>
-            <div id="ic-quality">Ποιότητα: —</div>
-            <div id="ic-bg">Φόντο: —</div>
-            <div id="ic-sugg" style="margin-top:6px">Προτάσεις: —</div>
-            <div id="ic-meta" class="muted" style="margin-top:6px;font-size:12px;color:#9ca3af"></div>
-          </div>
-        </div>
-        <div class="pad">
-          <div class="secTitle">Ιστορικό (τελευταία 10)</div>
-          <div class="carouselWrap">
-            <div class="arrow left"><div class="a" id="hLeft">◀</div></div>
-            <div class="arrow right"><div class="a" id="hRight">▶</div></div>
-            <div id="hist" class="hscroll"></div>
-          </div>
+
+          <!-- ⚠️ ΑΦΑΙΡΕΘΗΚΕ το inline Ιστορικό εδώ -->
         </div>
       </div>
     </div>
@@ -351,9 +337,9 @@
     {id:'p1',cat:'Παπούτσια',title:'Sneakers Alpha',price:'69.00',img:'/static/demo/shoes1.webp'},
     {id:'p2',cat:'Ρούχα',title:'Outfit Black',price:'149.00',img:'/static/demo/outfit1.webp'},
     {id:'p3',cat:'Ηλεκτρονικά',title:'Laptop',price:'799.00',img:'/static/demo/laptop.jpg'},
-    {id:'p4',cat:'Παπούτσια',title:'Runner Red',price:'89.00',img:'/static/demo/shoes2.jpg'},
+    {id:'p4',cat:'Παπούτσια',title:'Runner Red',price:'89.00',img:'/static/static/demo/shoes2.webp'},
     {id:'p5',cat:'Παπούτσια',title:'Sneakers White',price:'79.00',img:'/static/demo/shoes3.jpg'},
-    {id:'p6',cat:'Ρούχα',title:'Outfit Grey',price:'139.00',img:'/static/demo/outfit2.jpg'},
+    {id:'p6',cat:'Ρούχα',title:'Outfit Grey',price:'139.00',img:'/static/static/demo/outfit1.webp'},
   ];
   const catEl=$('#catFilter');
   function productCard(p){
@@ -371,8 +357,12 @@
 
   function firstCardWidth(cont){ const card=cont.querySelector('.prodCard'); const styles=getComputedStyle(cont);
     const gap=parseInt(styles.columnGap||styles.gap||'12',10)||12; return (card?card.getBoundingClientRect().width:220)+gap; }
-  function attachArrows(Lid,Rid,Cid){ const L=$(Lid),R=$(Rid),C=$(Cid); const step=()=>firstCardWidth(C);
-    L.onclick=()=>C.scrollBy({left:-step(),behavior:'smooth'}); R.onclick=()=>C.scrollBy({left:step(),behavior:'smooth'}); }
+  function attachArrows(Lid,Rid,Cid){
+    const L=$(Lid),R=$(Rid),C=$(Cid);
+    if(!(L&&R&&C)) return;             // ← ασφαλιστικό για ελλείποντα στοιχεία
+    const step=()=>firstCardWidth(C);
+    L.onclick=()=>C.scrollBy({left:-step(),behavior:'smooth'}); R.onclick=()=>C.scrollBy({left:step(),behavior:'smooth'});
+  }
   attachArrows('#pLeft','#pRight','#prodStrip');
 
   let renderer='template'; let lastPreview={id:'',absUrl:'',relUrl:''};
@@ -408,7 +398,6 @@
   const abs2rel=u=>u.replace(/^https?:\/\/[^/]+/,''); const fmtTime=s=>{try{return new Date(s).toLocaleString();}catch{return s||'—';}};
   const RATIO_BY_PLATFORM={instagram:'4:5',facebook:'1:1',linkedin:'1:1',tiktok:'9:16'};
 
-  // ==== Ορατότητα πεδίων ανά mode (χωρίς αλλαγή layout)
   function updateModeFields(){
     const mode=$('#modeTop').value;
     $('#image-url-wrap').style.display = (mode==='normal') ? '' : 'none';
@@ -420,7 +409,6 @@
   $('#modeTop').addEventListener('change', updateModeFields);
   updateModeFields();
 
-  // ==== ΝΕΟ: helper για να περιμένουμε το mp4 (HEAD 200) + progress
   async function waitForAsset(url, {timeoutMs=30000, intervalMs=600}={}){
     const start=Date.now();
     while(Date.now()-start < timeoutMs){
@@ -476,7 +464,7 @@
       if(j.short_url){ const a=document.getElementById('shortUrlA'); a.textContent=j.short_url; a.href=j.short_url; $('#shortlinkBox').style.display=''; }
       else{ $('#shortlinkBox').style.display='none'; }
       $('#dlBtn').disabled=false; $('#shareBtn').disabled=false; $('#commitBtn').disabled=false;
-      loadHistory(); renderImageCheck(extractImageCheck(j));
+      // (δεν καλούμε πλέον inline loadHistory εδώ)
     }catch(e){ alert('Render error: '+e.message); }
     finally{ $('#spinPrev').style.display='none'; $('#previewBtn').disabled=false; }
   }
@@ -493,16 +481,15 @@
       if(!r.ok) throw new Error(j.detail||'commit failed');
       const committed=j.absolute_url||j.committed_url||''; $('#committedAt').textContent=new Date().toLocaleString();
       if(committed){ $('#dlBtn').onclick=()=>window.open(committed,'_blank'); }
-      loadCredits(); loadHistory(); loadHistoryBig(); alert('OK: Post δημιουργήθηκε.');
+      loadCredits(); loadHistoryBig(); alert('OK: Post δημιουργήθηκε.');
     }catch(e){ alert('Commit error: '+e.message); }
     finally{ $('#spinCommit').style.display='none'; $('#commitBtn').disabled=false; }
   }
   $('#previewBtn').onclick=doPreview; $('#commitBtn').onclick=doCommit;
 
-  // ===== Carousel/Video builder (χειρουργικό preflight + short_url εμφάνιση + video wait + BGM)
   (function(){
     function buildPayload(){
-      const mode=document.getElementById('modeTop').value;  // normal | carousel | video
+      const mode=document.getElementById('modeTop').value;
       const platform=document.getElementById('platformTop').value;
       const ratio=RATIO_BY_PLATFORM[platform]||'1:1';
       const base={ platform, ratio, mode };
@@ -513,7 +500,6 @@
         return { ...base, image_url:url };
       }
 
-      // common: collect images
       let lines=(document.getElementById('images').value||'').split('\n').map(s=>s.trim()).filter(Boolean);
       if(lines.length===0){
         const one=(document.getElementById('image_url').value||document.getElementById('imageUrl').value||document.getElementById('selImg').src||'').trim();
@@ -522,7 +508,6 @@
       if(lines.length===0) throw new Error('Δώσε τουλάχιστον μία εικόνα');
       if(lines.some(u=>!u.startsWith('/static/'))) throw new Error('Όλες οι εικόνες πρέπει να είναι /static/ paths');
 
-      // BGM flags
       const metaExtras={};
       const useBgm = document.getElementById('addBgm').checked;
       const vol = parseInt(document.getElementById('bgmVol').value||'15',10)/100;
@@ -532,7 +517,6 @@
         return { ...base, meta: { images: lines, ...metaExtras } };
       }
 
-      // video
       const fps=parseInt(document.getElementById('fps').value||'30',10);
       const duration=parseFloat(document.getElementById('duration').value||'12');
       return { ...base, meta: { images: lines, fps: fps, duration_sec: duration, ...metaExtras } };
@@ -556,11 +540,9 @@
         const abs=j.absolute_url||j.preview_url||j.url||''; const rel=abs2rel(abs);
         lastPreview={id:(j.preview_id||j.id||''),absUrl:abs,relUrl:rel};
 
-        // Πάντα βάζουμε αμέσως το JPG στο preview
         const box=document.getElementById('previewBox');
         box.innerHTML=''; const ph=el('img'); ph.src=rel; box.appendChild(ph);
 
-        // Shortlink box
         if(j.short_url){
           const a=document.getElementById('shortUrlA'); a.textContent=j.short_url; a.href=j.short_url;
           document.getElementById('shortlinkBox').style.display='';
@@ -568,7 +550,6 @@
           document.getElementById('shortlinkBox').style.display='none';
         }
 
-        // Αν είναι VIDEO, περίμενε το mp4 και αντικατάστησε
         const plan=j.plan||{};
         if(plan.type==='video' && plan.video_url){
           showProgress(true,'Επεξεργασία βίντεο…');
@@ -586,7 +567,6 @@
         }
 
         document.getElementById('commitBtn').disabled=false;
-        renderImageCheck(extractImageCheck(j));
       }catch(e){ alert('Render error: '+e.message); }
     }
 
@@ -595,21 +575,24 @@
         if(!lastPreview.relUrl) throw new Error('Κάνε πρώτα Preview');
         const r=await apiFetch('/previews/commit',{method:'POST',body:JSON.stringify({ preview_url:lastPreview.relUrl })});
         const j=await r.json(); if(!r.ok) throw new Error(j.detail||j.status);
-        alert('Commit OK'); loadCredits(); loadHistory(); loadHistoryBig();
+        alert('Commit OK'); loadCredits(); loadHistoryBig();
       }catch(e){ alert('Commit error: '+e.message); }
     }
 
     window.pcRender=pcRender; window.pcCommit=pcCommit;
   })();
 
+  // ===== Ιστορικό μόνο στη σελίδα "Ιστορικό"
   async function loadHistory(){
+    // Κρατάμε για συμβατότητα, αλλά κάνουμε no-op αν δεν υπάρχει inline strip
+    const box=$('#hist'); if(!box) return;
     if(!getToken()) return;
     try{
       const r=await apiFetch('/previews/committed?limit=10',{method:'GET'}); const j=await r.json();
       const list=j.committed||j.images||j.results||j.items||[];
       const norm=list.map(x=> typeof x==='string' ? {url:abs2rel(x),created_at:null}
         : {url:abs2rel(x.absolute_url||x.url||x.final_url||''),created_at:(x.created_at||x.time||null)}).filter(o=>o.url);
-      const box=$('#hist'); box.innerHTML='';
+      box.innerHTML='';
       norm.forEach(o=>{ const a=el('a'); a.href=o.url; a.target='_blank';
         const im=el('img'); im.src=o.url; im.style.cssText='height:90px;border-radius:10px;background:#fff';
         if(o.created_at) im.title=fmtTime(o.created_at); a.appendChild(im); box.appendChild(a); });
@@ -629,29 +612,70 @@
         a.appendChild(im); wrap.appendChild(a); wrap.appendChild(cap); box.appendChild(wrap); });
     }catch{}
   }
-  attachArrows('#hLeft','#hRight','#hist'); attachArrows('#HLeft','#HRight','#histBig');
+  attachArrows('#HLeft','#HRight','#histBig');
 
   document.getElementById('logoutBtn').onclick=()=>{ localStorage.removeItem(TOK_KEY); location.href='/auth.html'; };
   document.getElementById('syncBtn').onclick=()=>alert('Ρυθμίσεις Woo — WIP');
   document.getElementById('subsBtn').onclick=()=>alert('Συνδρομή — WIP');
   document.getElementById('buyBtn').onclick=()=>alert('Αγορά Credits — WIP');
 
-  loadCredits(); loadProducts(); loadHistory();
+  loadCredits(); loadProducts();
+  // δεν φορτώνω πλέον loadHistory() εδώ, μόνο όταν πας στο tab Ιστορικό
+</script>
+<script id="open-history-patch">
+(function(){
+  try{
+    // Φόρτωσε / αποθήκευσε token
+    const u = new URL(location.href);
+    const tk = u.searchParams.get('token') || localStorage.getItem('autoposter_token') || '';
+    if (tk) localStorage.setItem('autoposter_token', tk);
 
-  function renderImageCheck(ic){
-    const box=document.getElementById('image-check-box'); if(!box) return;
-    if(!ic){ box.style.display='none'; return; }
-    const cat=ic.category??'—', q=ic.quality??'unknown', bg=ic.background??'unknown', sug=Array.isArray(ic.suggestions)?ic.suggestions:[], meta=ic.meta||{};
-    const qColor=q==='ok'?'#10b981':(q==='low'?'#ef4444':'#9ca3af'); const bgColor=bg==='clean'?'#10b981':(bg==='busy'?'#f59e0b':'#9ca3af');
-    document.getElementById('ic-category').textContent=`Κατηγορία: ${cat}`;
-    document.getElementById('ic-quality').innerHTML=`Ποιότητα: <span style="color:${qColor}">${q}</span>`;
-    document.getElementById('ic-bg').innerHTML=`Φόντο: <span style="color:${bgColor}">${bg}</span>`;
-    document.getElementById('ic-sugg').innerHTML=`Προτάσεις: ${sug.length?sug.map(s=>`<span style="display:inline-block;background:#1f2937;border:1px solid #374151;border-radius:999px;padding:4px 8px;margin-right:6px;margin-top:4px">${s}</span>`).join(''):'—'}`;
-    document.getElementById('ic-meta').textContent=`meta: ${JSON.stringify(meta)}`; box.style.display='block';
-  }
-  function extractImageCheck(resp){ if(resp?.plan?.image_check) return resp.plan.image_check; if(resp?.image_check) return resp.image_check; return null; }
+    function goHistory(){
+      const url = '/static/history.html' + (tk ? ('?token='+encodeURIComponent(tk)) : '');
+      location.href = url;
+    }
 
-  setInterval(()=>{ refreshToken(); }, 10*60*1000);
+    // Βρες το κουμπί/ταμπ "Ιστορικό" ή το data-view="history"
+    function pickHistoryButton(){
+      // 1) explicit data-view
+      let el = document.querySelector('[data-view="history"]');
+      if (el) return el;
+      // 2) Οποιοδήποτε button/anchor με καθαρό κείμενο "Ιστορικό"
+      el = [...document.querySelectorAll('a,button')]
+            .find(e => /^s*Ιστορικόs*$/i.test((e.textContent||'').trim()));
+      return el || null;
+    }
+
+    function wire(){
+      const el = pickHistoryButton();
+      if (!el){
+        // Αν τα tabs αποδίδονται αργότερα, ξαναπροσπάθησε
+        setTimeout(wire, 300);
+        return;
+      }
+      // Κάνε override το click ώστε να πάει στη νέα σελίδα
+      const handler = function(ev){
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        goHistory();
+      };
+      // capture=true για να προλάβουμε τυχόν SPA listeners
+      el.addEventListener('click', handler, {capture:true});
+      // Αν είναι <a>, βάλε και href άμεσα
+      if (el.tagName === 'A'){
+        el.setAttribute('href', '/static/history.html' + (tk ? ('?token='+encodeURIComponent(tk)) : ''));
+      }
+    }
+
+    // Δούλεψε μετά το DOM ready
+    if (document.readyState === 'loading'){
+      document.addEventListener('DOMContentLoaded', wire);
+    } else {
+      wire();
+    }
+  }catch(_){}
+})();
 </script>
 </body>
 </html>
